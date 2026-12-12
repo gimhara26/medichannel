@@ -41,3 +41,4 @@ frontend/tsconfig.tsbuildinfo
 # Backend logs
 logs/*.log
 logs/*.gz
+.neon

@@ -46,17 +46,46 @@ function getRouteRule(pathname) {
   );
 }
 
-function redirectToLogin(request, role) {
+function redirectToLogin(request, role, reason = "session-expired") {
   const loginPath = LOGIN_ROUTES[role] || "/login";
   const url = new URL(loginPath, request.url);
 
-  url.searchParams.set("reason", "session-expired");
+  url.searchParams.set("reason", reason);
   url.searchParams.set(
     "next",
     request.nextUrl.pathname + request.nextUrl.search
   );
 
   return NextResponse.redirect(url);
+}
+
+async function verifySession(request, cookieName, token) {
+  const backendUrl = process.env.BACKEND_API_URL;
+
+  if (backendUrl) {
+    const baseUrl = backendUrl.replace(/\/+$/, "");
+
+    return fetch(`${baseUrl}/api/auth/me`, {
+      method: "GET",
+      headers: {
+        Cookie: `${cookieName}=${token}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+  }
+
+  // Keep local development working when the backend URL is not configured.
+  return fetch(new URL("/api/auth/me", request.url), {
+    method: "GET",
+    headers: {
+      Cookie: `${cookieName}=${token}`,
+      Accept: "application/json",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
 }
 
 function redirectToForbidden(request) {
@@ -88,18 +117,11 @@ export async function middleware(request) {
   }
 
   try {
-    // Use the existing Next.js authentication proxy.
-    // This proxy validates the JWT through Spring Boot.
-    const sessionUrl = new URL("/api/auth/me", request.url);
-
-    const sessionResponse = await fetch(sessionUrl, {
-      method: "GET",
-      headers: {
-        Cookie: `${cookieName}=${token}`,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
+    const sessionResponse = await verifySession(
+      request,
+      cookieName,
+      token
+    );
 
     if (sessionResponse.status === 401) {
       return redirectToLogin(request, rule.role);
@@ -110,17 +132,10 @@ export async function middleware(request) {
     }
 
     if (!sessionResponse.ok) {
-      return new NextResponse(
-        JSON.stringify({
-          message: "Authentication service is unavailable.",
-        }),
-        {
-          status: 503,
-          headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "no-store",
-          },
-        }
+      return redirectToLogin(
+        request,
+        rule.role,
+        "auth-unavailable"
       );
     }
 
@@ -144,17 +159,10 @@ export async function middleware(request) {
 
     return response;
   } catch {
-    return new NextResponse(
-      JSON.stringify({
-        message: "Unable to verify your session.",
-      }),
-      {
-        status: 503,
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-store",
-        },
-      }
+    return redirectToLogin(
+      request,
+      rule.role,
+      "auth-unavailable"
     );
   }
 }

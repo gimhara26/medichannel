@@ -6,7 +6,7 @@ Full-stack group project for IT404050 Full Stack Development.
 - Frontend: Next.js App Router, TypeScript, Tailwind CSS
 - Backend: Java 21, Spring Boot, Spring Security, Spring Data JPA, STOMP WebSocket
 - Database: PostgreSQL
-- Deployment target: Vercel (frontend), Render (API/WebSocket), Neon (PostgreSQL)
+- Deployment target: Heroku Container Stack (frontend/backend), Neon (PostgreSQL)
 
 ## Repository layout
 - `frontend/` – Next.js application

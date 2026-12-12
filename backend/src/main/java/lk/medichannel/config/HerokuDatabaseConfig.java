@@ -12,7 +12,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
-/** Converts Heroku's postgres://DATABASE_URL into a JDBC datasource at startup. */
+/** Converts a hosted postgres:// URL into a JDBC datasource at startup. */
 @Configuration
 public class HerokuDatabaseConfig {
 
@@ -26,7 +26,7 @@ public class HerokuDatabaseConfig {
     @ConfigurationProperties("spring.datasource.hikari")
     public HikariDataSource dataSource(
             @Qualifier("medichannelDataSourceProperties") DataSourceProperties properties,
-            @Value("${DATABASE_URL:}") String databaseUrl
+            @Value("${NEON_DATABASE_URL:${DATABASE_URL:}}") String databaseUrl
     ) {
         if (databaseUrl != null && !databaseUrl.isBlank()) {
             applyHerokuUrl(properties, databaseUrl);

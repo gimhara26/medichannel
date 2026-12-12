@@ -1,13 +1,18 @@
 # Heroku Docker deployment
 
+For the complete deployment record, command-by-command runbook, and upgrade
+instructions, see [deployment-runbook.md](deployment-runbook.md) and
+[upgrade-runbook.md](upgrade-runbook.md).
+
 MediChannel runs as two Heroku container apps:
 
 - `sanjaya-dev` – Spring Boot REST API and WebSocket server
 - a second app such as `sanjaya-dev-web` – Next.js frontend
 
 Heroku dynos expose one public port per process, so keeping the frontend and
-backend in separate apps avoids coupling two web servers to one dyno. Heroku
-Postgres is attached to the backend app.
+backend in separate apps avoids coupling two web servers to one dyno. Neon
+PostgreSQL is the active production database; the original Heroku Postgres
+add-on is retained as a rollback copy during migration.
 
 ## 1. Prepare Docker and Heroku
 
@@ -22,17 +27,19 @@ docker version
 
 The backend app already exists in this repository as `sanjaya-dev`.
 
-## 2. Provision the backend database
+## 2. Provision the Neon backend database
 
-Create the smallest Heroku Postgres plan available to your account:
+Link the repository to the Neon project and production branch:
 
 ```powershell
-heroku addons:create heroku-postgresql:essential-0 -a sanjaya-dev
-heroku pg:wait -a sanjaya-dev
+npm i -g neon@latest
+neon init -y --org-id org-snowy-boat-53759198 --project-id aged-unit-48463522 --branch production --services postgres
+neon deploy
 ```
 
-The application reads Heroku's `DATABASE_URL` and converts it to a JDBC URL
-with SSL enabled at startup.
+Set the Neon direct connection string from `DATABASE_URL_UNPOOLED` as
+`NEON_DATABASE_URL` on `sanjaya-dev`. The backend prefers this variable and
+falls back to Heroku's `DATABASE_URL` only for rollback compatibility.
 
 ## 3. Set backend configuration
 
@@ -55,34 +62,37 @@ heroku config:set `
 
 Replace the frontend URL and placeholders before running the command.
 
-## 4. Apply the schema once
+## 4. Apply or migrate the schema once
 
-Heroku Postgres is managed by Heroku, but the application schema still needs
-to be loaded. From the repository root, use the Heroku CLI's Postgres console
-or a local `psql` client against the database URL:
+For a new database, let the backend image apply the versioned Flyway migrations
+at startup. Do not run `database/schema.sql` against the active Neon database.
+For migration from the old Heroku database, capture a backup first:
 
 ```powershell
-heroku pg:psql -a sanjaya-dev -f database/schema.sql
+heroku pg:backups:capture -a sanjaya-dev
+heroku pg:backups -a sanjaya-dev
 ```
 
-Apply the versioned migration files in filename order if the schema does not
-already include them. Do not load the fictional seed data into a production
-database unless this is explicitly intended for a demonstration environment.
+Restore the backup into Neon with a compatible `postgres:18-alpine` client,
+verify the tables and Flyway history, and only then set `NEON_DATABASE_URL`.
+Do not load fictional seed data into a production database.
 
 ## 5. Build and release the backend
 
+Build the backend image from the repository root because the Dockerfile also
+packages `database/migrations`:
+
 ```powershell
-Push-Location backend
-heroku container:push web -a sanjaya-dev
+docker build -f backend/Dockerfile -t registry.heroku.com/sanjaya-dev/web .
+docker push registry.heroku.com/sanjaya-dev/web
 heroku container:release web -a sanjaya-dev
-Pop-Location
 heroku info -a sanjaya-dev
 ```
 
 The backend health endpoint is:
 
 ```text
-https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
+https://api.medichannel.online/actuator/health
 ```
 
 ## 6. Create and deploy the frontend
@@ -93,13 +103,13 @@ Create a second Heroku app once; choose another globally available name if
 ```powershell
 heroku create sanjaya-dev-web --stack container
 heroku config:set `
-  BACKEND_API_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com `
+  BACKEND_API_URL=https://api.medichannel.online `
   AUTH_COOKIE_NAME=medichannel_token `
   JWT_EXPIRATION_MINUTES=30 `
   NEXT_PUBLIC_APP_NAME=MediChannel `
   NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
-  NEXT_PUBLIC_API_BASE_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com/api `
-  NEXT_PUBLIC_WS_URL=wss://sanjaya-dev-30f572bf1f33.herokuapp.com/ws `
+  NEXT_PUBLIC_API_BASE_URL=https://api.medichannel.online/api `
+  NEXT_PUBLIC_WS_URL=wss://api.medichannel.online/ws `
   -a sanjaya-dev-web
 
 Push-Location frontend
@@ -122,7 +132,7 @@ The live STOMP connection uses the explicit `wss://.../ws` URL.
 ```powershell
 heroku logs --tail -a sanjaya-dev
 heroku logs --tail -a sanjaya-dev-web
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
+Invoke-WebRequest https://api.medichannel.online/actuator/health
 ```
 
 Test registration, login, role-based dashboard access, appointment booking,
