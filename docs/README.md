@@ -7,6 +7,7 @@ This directory contains the current project documentation.
 | [API reference](api-reference.md) | Backend REST endpoints, roles, request bodies, and command examples |
 | [Frontend routes](frontend-routes.md) | Every Next.js page and its access permission |
 | [Deployment record and runbook](deployment-runbook.md) | The real Docker/Heroku deployment used for the live system |
+| [Makefile README](makefile-readme.md) | WSL Make targets and the automated deployment workflow |
 | [Upgrade runbook](upgrade-runbook.md) | Safe upgrade procedures for the backend, frontend, and database |
 | [Architecture](architecture.md) | High-level application structure |
 | [Database design](database-design.md) | Database entities and relationships |
