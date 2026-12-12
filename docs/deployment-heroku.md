@@ -65,17 +65,21 @@ or a local `psql` client against the database URL:
 heroku pg:psql -a sanjaya-dev -f database/schema.sql
 ```
 
-Apply the versioned migration files in filename order if the schema does not
-already include them. Do not load the fictional seed data into a production
-database unless this is explicitly intended for a demonstration environment.
+The backend image packages the versioned migrations and runs them through Flyway
+on startup. Existing databases are baselined at version 2, then migrations
+`V3` onward are applied without dropping data. Do not load the fictional seed
+data into a production database unless this is explicitly intended for a
+demonstration environment.
 
 ## 5. Build and release the backend
 
+Build the backend image from the repository root because the Dockerfile also
+packages `database/migrations`:
+
 ```powershell
-Push-Location backend
-heroku container:push web -a sanjaya-dev
+docker build -f backend/Dockerfile -t registry.heroku.com/sanjaya-dev/web .
+docker push registry.heroku.com/sanjaya-dev/web
 heroku container:release web -a sanjaya-dev
-Pop-Location
 heroku info -a sanjaya-dev
 ```
 
