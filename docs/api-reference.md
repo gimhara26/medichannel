@@ -4,13 +4,13 @@ This reference is generated from the controllers in `backend/src/main/java`.
 The backend base URL is:
 
 ```text
-https://sanjaya-dev-30f572bf1f33.herokuapp.com
+https://api.medichannel.online
 ```
 
 For the browser, use the frontend proxy instead:
 
 ```text
-https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/api/backend/<path>
+https://medichannel.online/api/backend/<path>
 ```
 
 All request and response bodies are JSON unless noted otherwise. Use
@@ -25,8 +25,8 @@ frontend login proxy obtains both automatically. The following PowerShell
 variables are used in the examples:
 
 ```powershell
-$Backend = "https://sanjaya-dev-30f572bf1f33.herokuapp.com"
-$Frontend = "https://sanjaya-dev-web-67e4a53939a7.herokuapp.com"
+$Backend = "https://api.medichannel.online"
+$Frontend = "https://medichannel.online"
 $Cookies = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 ```
 
@@ -339,7 +339,7 @@ user-friendly messages in `frontend/src/lib/api.js`.
 The backend WebSocket endpoint is `/ws`. Production clients use:
 
 ```text
-wss://sanjaya-dev-30f572bf1f33.herokuapp.com/ws
+wss://api.medichannel.online/ws
 ```
 
 The frontend first calls `GET /api/auth/websocket-token`, then uses the returned

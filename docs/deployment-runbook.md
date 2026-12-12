@@ -10,13 +10,24 @@ needed to reproduce it. Commands are written for Windows PowerShell.
 | Database hosting | Neon PostgreSQL, project `MediChannel`, branch `production` |
 | Backend hosting | Heroku Container Stack, app `sanjaya-dev` |
 | Frontend hosting | Heroku Container Stack, app `sanjaya-dev-web` |
-| Frontend URL | <https://sanjaya-dev-web-67e4a53939a7.herokuapp.com> |
-| Backend API URL | <https://sanjaya-dev-30f572bf1f33.herokuapp.com> |
-| Backend health URL | <https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health> |
+| Frontend URL | <https://medichannel.online> (also <https://www.medichannel.online>) |
+| Backend API URL | <https://api.medichannel.online> |
+| Backend health URL | <https://api.medichannel.online/actuator/health> |
 | Database deployment date | 2026-12-12 migrated from the Heroku Postgres backup; Flyway through V9 |
 | Application deployment date | 2026-12-12 |
 | Release branch | `sanjaya_dev` |
 | Database migration backup | Heroku Postgres backup `b001`; retained as rollback copy |
+
+Custom-domain DNS is managed at Namecheap:
+
+| Host | Record | Target |
+|---|---|---|
+| `@` | ALIAS | `experimental-ocean-4a7ao8vjskqnznu6brehdw70.herokudns.com` |
+| `www` | CNAME | `arcane-banana-j5ej0u875nq76et6bpk1pbnh.herokudns.com` |
+| `api` | CNAME | `computational-grasshopper-5ph18jk8q8gi90p6k7k9gt6y.herokudns.com` |
+
+Heroku Automatic Certificate Management is enabled on both apps. Heroku
+issues and renews the HTTPS certificates after the DNS targets resolve.
 
 The production database is Neon. The original Heroku Postgres add-on remains
 attached to `sanjaya-dev` as a rollback copy and should not be destroyed until
@@ -113,7 +124,7 @@ formats; secrets must not be committed to Git:
 
 ```powershell
 heroku config:set `
-  FRONTEND_URL=https://sanjaya-dev-web-67e4a53939a7.herokuapp.com `
+  FRONTEND_URL=https://medichannel.online `
   AUTH_SECURE_COOKIE=true `
   APP_BUSINESS_TIME_ZONE=Asia/Colombo `
   JWT_SECRET="<random-secret-at-least-32-characters>" `
@@ -151,7 +162,7 @@ Verify the API dyno and migrations:
 ```powershell
 heroku ps -a sanjaya-dev
 heroku logs -a sanjaya-dev --num 200
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
+Invoke-WebRequest https://api.medichannel.online/actuator/health
 ```
 
 The logs should contain `Successfully applied ... migrations` when migrations
@@ -170,13 +181,13 @@ Run the create command only once. Configure the runtime values:
 
 ```powershell
 heroku config:set `
-  BACKEND_API_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com `
+  BACKEND_API_URL=https://api.medichannel.online `
   AUTH_COOKIE_NAME=medichannel_token `
   JWT_EXPIRATION_MINUTES=30 `
   NEXT_PUBLIC_APP_NAME=MediChannel `
   NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
-  NEXT_PUBLIC_API_BASE_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com/api `
-  NEXT_PUBLIC_WS_URL=wss://sanjaya-dev-30f572bf1f33.herokuapp.com/ws `
+  NEXT_PUBLIC_API_BASE_URL=https://api.medichannel.online/api `
+  NEXT_PUBLIC_WS_URL=wss://api.medichannel.online/ws `
   -a sanjaya-dev-web
 ```
 
@@ -186,6 +197,7 @@ Build from the `frontend` context and pass the public build arguments:
 docker build `
   --build-arg NEXT_PUBLIC_APP_NAME=MediChannel `
   --build-arg NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
+  --build-arg NEXT_PUBLIC_WS_URL=wss://api.medichannel.online/ws `
   -f frontend/Dockerfile `
   -t registry.heroku.com/sanjaya-dev-web/web `
   frontend
@@ -198,8 +210,8 @@ Verify the frontend:
 
 ```powershell
 heroku ps -a sanjaya-dev-web
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/api/config
+Invoke-WebRequest https://medichannel.online/
+Invoke-WebRequest https://medichannel.online/api/config
 ```
 
 ## 6. Release verification checklist
@@ -211,9 +223,9 @@ heroku ps -a sanjaya-dev
 heroku ps -a sanjaya-dev-web
 heroku logs -a sanjaya-dev --num 200
 heroku logs -a sanjaya-dev-web --num 200
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/Images/medichannel-logo.png
+Invoke-WebRequest https://api.medichannel.online/actuator/health
+Invoke-WebRequest https://medichannel.online/
+Invoke-WebRequest https://medichannel.online/Images/medichannel-logo.png
 ```
 
 Then verify the user flows in a browser:

@@ -54,7 +54,7 @@ Check startup and health:
 
 ```powershell
 heroku logs -a sanjaya-dev --num 200
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
+Invoke-WebRequest https://api.medichannel.online/actuator/health
 ```
 
 If only a runtime configuration value changes, rebuild is not necessary:
@@ -87,8 +87,8 @@ heroku ps -a sanjaya-dev-web
 Verify the browser-facing app and configuration:
 
 ```powershell
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/api/config
+Invoke-WebRequest https://medichannel.online/
+Invoke-WebRequest https://medichannel.online/api/config
 heroku logs -a sanjaya-dev-web --num 200
 ```
 
@@ -187,9 +187,9 @@ production without testing the resulting application.
 ## Post-upgrade smoke test
 
 ```powershell
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/api/config
+Invoke-WebRequest https://api.medichannel.online/actuator/health
+Invoke-WebRequest https://medichannel.online/
+Invoke-WebRequest https://medichannel.online/api/config
 heroku ps -a sanjaya-dev
 heroku ps -a sanjaya-dev-web
 ```

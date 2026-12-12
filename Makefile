@@ -2,8 +2,9 @@ SHELL := /bin/bash
 
 BACKEND_APP ?= sanjaya-dev
 FRONTEND_APP ?= sanjaya-dev-web
-BACKEND_URL ?= https://sanjaya-dev-30f572bf1f33.herokuapp.com
-FRONTEND_URL ?= https://sanjaya-dev-web-67e4a53939a7.herokuapp.com
+BACKEND_URL ?= https://api.medichannel.online
+FRONTEND_URL ?= https://medichannel.online
+WS_URL ?= wss://api.medichannel.online/ws
 
 DOCKER ?= docker
 HEROKU ?= heroku
@@ -82,6 +83,7 @@ build-frontend: check-tools
 	$(DOCKER) build \
 		--build-arg NEXT_PUBLIC_APP_NAME=MediChannel \
 		--build-arg NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" \
+		--build-arg NEXT_PUBLIC_WS_URL=$(WS_URL) \
 		-f frontend/Dockerfile \
 		-t $(FRONTEND_IMAGE) \
 		frontend

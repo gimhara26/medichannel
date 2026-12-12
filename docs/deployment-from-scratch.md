@@ -28,8 +28,25 @@ The live deployment uses:
 | Database | Neon PostgreSQL | Project `MediChannel`, branch `production` |
 | Backend | Heroku Container Stack | `sanjaya-dev` |
 | Frontend | Heroku Container Stack | `sanjaya-dev-web` |
-| Frontend URL | HTTPS | <https://sanjaya-dev-web-67e4a53939a7.herokuapp.com> |
-| Backend API URL | HTTPS | <https://sanjaya-dev-30f572bf1f33.herokuapp.com> |
+| Frontend URL | HTTPS | <https://medichannel.online> (also <https://www.medichannel.online>) |
+| Backend API URL | HTTPS | <https://api.medichannel.online> |
+
+Namecheap DNS records used for the custom domain:
+
+| Host | Type | Value |
+|---|---|---|
+| `@` | ALIAS | `experimental-ocean-4a7ao8vjskqnznu6brehdw70.herokudns.com` |
+| `www` | CNAME | `arcane-banana-j5ej0u875nq76et6bpk1pbnh.herokudns.com` |
+| `api` | CNAME | `computational-grasshopper-5ph18jk8q8gi90p6k7k9gt6y.herokudns.com` |
+
+Enable Heroku Automatic Certificate Management after adding the records:
+
+```powershell
+heroku certs:auto:enable -a sanjaya-dev-web
+heroku certs:auto:enable -a sanjaya-dev
+heroku certs:auto --wait -a sanjaya-dev-web
+heroku certs:auto --wait -a sanjaya-dev
+```
 
 ## 1. Required software
 
@@ -276,8 +293,8 @@ Override the default app names or URLs without editing the Makefile:
 make deploy-verified \
   BACKEND_APP=sanjaya-dev \
   FRONTEND_APP=sanjaya-dev-web \
-  BACKEND_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com \
-  FRONTEND_URL=https://sanjaya-dev-web-67e4a53939a7.herokuapp.com
+  BACKEND_URL=https://api.medichannel.online \
+  FRONTEND_URL=https://medichannel.online
 ```
 
 If WSL cannot see the Windows-installed executables, use the `.exe` names:
@@ -409,7 +426,7 @@ Set backend secrets on the backend app:
 ```powershell
 heroku config:set `
   NEON_DATABASE_URL="<Neon-direct-connection-string>" `
-  FRONTEND_URL=https://sanjaya-dev-web-67e4a53939a7.herokuapp.com `
+  FRONTEND_URL=https://medichannel.online `
   AUTH_SECURE_COOKIE=true `
   APP_BUSINESS_TIME_ZONE=Asia/Colombo `
   JWT_SECRET="<fresh-random-secret>" `
@@ -425,13 +442,13 @@ Set frontend configuration on the frontend app:
 
 ```powershell
 heroku config:set `
-  BACKEND_API_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com `
+  BACKEND_API_URL=https://api.medichannel.online `
   AUTH_COOKIE_NAME=medichannel_token `
   JWT_EXPIRATION_MINUTES=30 `
   NEXT_PUBLIC_APP_NAME=MediChannel `
   NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
-  NEXT_PUBLIC_API_BASE_URL=https://sanjaya-dev-30f572bf1f33.herokuapp.com/api `
-  NEXT_PUBLIC_WS_URL=wss://sanjaya-dev-30f572bf1f33.herokuapp.com/ws `
+  NEXT_PUBLIC_API_BASE_URL=https://api.medichannel.online/api `
+  NEXT_PUBLIC_WS_URL=wss://api.medichannel.online/ws `
   -a sanjaya-dev-web
 ```
 
@@ -467,7 +484,7 @@ Verify the backend:
 ```powershell
 heroku ps -a sanjaya-dev
 heroku logs -a sanjaya-dev --num 200
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
+Invoke-WebRequest https://api.medichannel.online/actuator/health
 ```
 
 Look for `Successfully applied ... migrations`, `Started
@@ -482,6 +499,7 @@ Build from the `frontend` directory context:
 & $Docker build `
   --build-arg NEXT_PUBLIC_APP_NAME=MediChannel `
   --build-arg NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
+  --build-arg NEXT_PUBLIC_WS_URL=wss://api.medichannel.online/ws `
   -f frontend/Dockerfile `
   -t registry.heroku.com/sanjaya-dev-web/web `
   frontend
@@ -493,18 +511,18 @@ Verify the frontend and public assets:
 
 ```powershell
 heroku ps -a sanjaya-dev-web
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/api/config
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/Images/medichannel-logo.png
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/Images/doctor-consultation.png
+Invoke-WebRequest https://medichannel.online/
+Invoke-WebRequest https://medichannel.online/api/config
+Invoke-WebRequest https://medichannel.online/Images/medichannel-logo.png
+Invoke-WebRequest https://medichannel.online/Images/doctor-consultation.png
 ```
 
 ## 11. End-to-end deployment verification
 
 ```powershell
-Invoke-WebRequest https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/
-Invoke-WebRequest https://sanjaya-dev-web-67e4a53939a7.herokuapp.com/api/config
+Invoke-WebRequest https://api.medichannel.online/actuator/health
+Invoke-WebRequest https://medichannel.online/
+Invoke-WebRequest https://medichannel.online/api/config
 heroku logs -a sanjaya-dev --num 250
 heroku logs -a sanjaya-dev-web --num 250
 ```

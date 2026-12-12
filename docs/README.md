@@ -15,9 +15,10 @@ This directory contains the current project documentation.
 
 ## Current production endpoints
 
-- Frontend: <https://sanjaya-dev-web-67e4a53939a7.herokuapp.com>
-- Backend API: <https://sanjaya-dev-30f572bf1f33.herokuapp.com>
-- Backend health: <https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health>
+- Frontend: <https://medichannel.online>
+- Frontend alternate hostname: <https://www.medichannel.online>
+- Backend API: <https://api.medichannel.online>
+- Backend health: <https://api.medichannel.online/actuator/health>
 
 The frontend normally calls the backend through its same-origin Next.js proxy
 at `/api/backend/*`. This keeps the JWT cookie HTTP-only and avoids exposing
