@@ -1,5 +1,9 @@
 # Heroku Docker deployment
 
+For the complete deployment record, command-by-command runbook, and upgrade
+instructions, see [deployment-runbook.md](deployment-runbook.md) and
+[upgrade-runbook.md](upgrade-runbook.md).
+
 MediChannel runs as two Heroku container apps:
 
 - `sanjaya-dev` – Spring Boot REST API and WebSocket server

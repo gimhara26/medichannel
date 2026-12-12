@@ -1,5 +1,10 @@
 # MediChannel – API Design Specification
 
+> The maintained endpoint-by-endpoint reference is
+> [api-reference.md](api-reference.md). This document remains the design
+> overview; use the reference for current paths, roles, request examples, and
+> deployment URLs.
+
 ## 1. Introduction
 - Purpose of the API documentation
 - API architecture
