@@ -2,7 +2,7 @@
 
 This is the full deployment procedure for MediChannel. It explains how to
 create the local Docker environment, handle environment variables, test the
-containers, and deploy the backend, database, and frontend to Heroku.
+containers, and deploy the backend, Neon database, and frontend to Heroku.
 
 The repository also includes a root `Makefile` for WSL/GNU Make. The manual
 commands below remain available for troubleshooting and for understanding each
@@ -25,7 +25,7 @@ The live deployment uses:
 
 | Component | Hosting | Name/URL |
 |---|---|---|
-| Database | Heroku Postgres | Attached to `sanjaya-dev` |
+| Database | Neon PostgreSQL | Project `MediChannel`, branch `production` |
 | Backend | Heroku Container Stack | `sanjaya-dev` |
 | Frontend | Heroku Container Stack | `sanjaya-dev-web` |
 | Frontend URL | HTTPS | <https://sanjaya-dev-web-67e4a53939a7.herokuapp.com> |
@@ -147,6 +147,7 @@ Run it twice and use different output for
 | `POSTGRES_PORT` | Compose | Host port mapped to PostgreSQL 5432 |
 | `SERVER_PORT` | Backend | Spring Boot port; Heroku supplies `PORT` in production |
 | `DB_URL` or `JDBC_DATABASE_URL` | Backend | PostgreSQL JDBC connection URL |
+| `NEON_DATABASE_URL` | Backend | Optional hosted PostgreSQL URL; takes precedence over Heroku's `DATABASE_URL` |
 | `DB_USERNAME` | Backend | Application database user |
 | `DB_PASSWORD` | Backend | Application database password |
 | `FRONTEND_URL` | Backend | Allowed frontend origin for CORS |
@@ -349,24 +350,35 @@ one HTTP port.
 
 ## 7. Provision and verify the production database
 
-Check whether the backend already has a PostgreSQL add-on:
+The production database is Neon. Install and authenticate the Neon CLI, then
+link the repository to the existing project and branch:
 
 ```powershell
-heroku addons -a sanjaya-dev
-heroku pg:info -a sanjaya-dev
+npm i -g neon@latest
+neon init -y --org-id org-snowy-boat-53759198 --project-id aged-unit-48463522 --branch production --services postgres
+neon deploy
 ```
 
-Create it only if it does not exist:
+If the CLI opens a browser, finish the Neon sign-in there. `neon deploy` pulls
+the connection variables into the ignored root `.env` file. Use
+`DATABASE_URL_UNPOOLED` for the Heroku backend's `NEON_DATABASE_URL` value.
+
+The original Heroku Postgres add-on is retained only as a rollback copy during
+the migration. Before a migration, capture a backup:
 
 ```powershell
-heroku addons:create heroku-postgresql:essential-0 -a sanjaya-dev
-heroku pg:wait -a sanjaya-dev
-heroku pg:info -a sanjaya-dev
+heroku pg:backups:capture -a sanjaya-dev
+heroku pg:backups -a sanjaya-dev
+heroku pg:backups:url b<backup-number> -a sanjaya-dev
 ```
 
-Heroku supplies `DATABASE_URL`. Spring Boot supports `JDBC_DATABASE_URL` and
-`DB_URL`; use the Heroku-provided value instead of hardcoding a host or
-password.
+Restore the backup with a PostgreSQL client compatible with the dump format,
+then verify the target before cutover. This migration used `postgres:18-alpine`
+because the backup was newer than the PostgreSQL 16 client. Keep connection
+strings private and remove temporary dump files after verification.
+
+The backend uses `NEON_DATABASE_URL` first and falls back to Heroku's
+`DATABASE_URL` only for rollback compatibility.
 
 ### 7.1 Production database migrations
 
@@ -396,6 +408,7 @@ Set backend secrets on the backend app:
 
 ```powershell
 heroku config:set `
+  NEON_DATABASE_URL="<Neon-direct-connection-string>" `
   FRONTEND_URL=https://sanjaya-dev-web-67e4a53939a7.herokuapp.com `
   AUTH_SECURE_COOKIE=true `
   APP_BUSINESS_TIME_ZONE=Asia/Colombo `
@@ -565,7 +578,58 @@ DROP DATABASE ...
 The first command is safe only for disposable local development. The latter
 commands can permanently delete production data.
 
-## 14. Upgrade the Heroku database plan/server
+## 14. Upgrade backend, frontend, and database
+
+### 14.1 Backend
+
+Run tests, build the backend image from the repository root, push it, and
+release it. Heroku starts the new dyno and keeps the previous release available
+for rollback:
+
+```powershell
+Push-Location backend
+mvn -B test
+Pop-Location
+docker build -f backend/Dockerfile -t registry.heroku.com/sanjaya-dev/web .
+docker push registry.heroku.com/sanjaya-dev/web
+heroku container:release web -a sanjaya-dev
+heroku ps -a sanjaya-dev
+```
+
+### 14.2 Frontend
+
+Build and release the frontend separately when frontend code, assets, or
+middleware changes. A backend-only release does not require this step:
+
+```powershell
+Push-Location frontend
+npm ci
+npm run build
+Pop-Location
+docker build -f frontend/Dockerfile `
+  --build-arg NEXT_PUBLIC_APP_NAME=MediChannel `
+  --build-arg NEXT_PUBLIC_HOSPITAL_NAME="Lanka Care Hospital" `
+  -t registry.heroku.com/sanjaya-dev-web/web frontend
+docker push registry.heroku.com/sanjaya-dev-web/web
+heroku container:release web -a sanjaya-dev-web
+```
+
+### 14.3 Neon database
+
+Neon database compute, storage, retention, and project limits are managed in
+the Neon Console or by the Neon project policy. Apply repository policy changes
+with:
+
+```powershell
+neon deploy
+```
+
+For schema changes, add a new Flyway migration, capture a backup or restore
+point, deploy the backend image, and verify the Flyway result. Do not edit an
+already-applied migration or delete the database to simulate an upgrade.
+
+If the old Heroku Postgres add-on is ever upgraded while it is retained as a
+rollback copy, inspect the actual add-on and plan first:
 
 Inspect the actual add-on and current plan:
 
@@ -578,7 +642,7 @@ heroku pg:info -a sanjaya-dev
 After taking a backup, use a target plan available to the account:
 
 ```powershell
-heroku pg:backups capture -a sanjaya-dev
+heroku pg:backups:capture -a sanjaya-dev
 heroku addons:upgrade <postgres-addon-name>:<target-plan> -a sanjaya-dev
 heroku pg:wait -a sanjaya-dev
 heroku pg:info -a sanjaya-dev

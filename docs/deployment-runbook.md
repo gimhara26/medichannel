@@ -7,21 +7,26 @@ needed to reproduce it. Commands are written for Windows PowerShell.
 
 | Item | Details |
 |---|---|
-| Database hosting | Heroku Postgres managed PostgreSQL, attached to `sanjaya-dev` |
+| Database hosting | Neon PostgreSQL, project `MediChannel`, branch `production` |
 | Backend hosting | Heroku Container Stack, app `sanjaya-dev` |
 | Frontend hosting | Heroku Container Stack, app `sanjaya-dev-web` |
 | Frontend URL | <https://sanjaya-dev-web-67e4a53939a7.herokuapp.com> |
 | Backend API URL | <https://sanjaya-dev-30f572bf1f33.herokuapp.com> |
 | Backend health URL | <https://sanjaya-dev-30f572bf1f33.herokuapp.com/actuator/health> |
-| Database deployment date | 2026-12-04 initial provision; Flyway migrations through V9 applied 2026-12-12 |
+| Database deployment date | 2026-12-12 migrated from the Heroku Postgres backup; Flyway through V9 |
 | Application deployment date | 2026-12-12 |
-| Source branch | `sanjaya_dev` |
-| Latest source commit | `1c19075` |
-| Backend migration/deployment commit | `eb18244` |
+| Release branch | `sanjaya_dev` |
+| Database migration backup | Heroku Postgres backup `b001`; retained as rollback copy |
 
-The database is not Neon or Supabase in this deployment. The `DATABASE_URL`
-provided by Heroku is converted by the application to a PostgreSQL JDBC URL
-with SSL enabled.
+The production database is Neon. The original Heroku Postgres add-on remains
+attached to `sanjaya-dev` as a rollback copy and should not be destroyed until
+the Neon deployment has been accepted. Neon supplies the connection string
+through the Heroku `NEON_DATABASE_URL` config var.
+
+The Neon migration is kept separate from the original Heroku add-on during the
+cutover. The backend uses `NEON_DATABASE_URL` when it is set, which takes
+precedence over the Heroku-provided `DATABASE_URL`. This preserves the Heroku
+database as a rollback copy until it is intentionally retired.
 
 ## Architecture
 
@@ -34,7 +39,8 @@ Browser
                          +-- HTTPS -> sanjaya-dev (Spring Boot, port 8080)
                                       +-- REST API
                                       +-- WebSocket endpoint /ws
-                                      +-- Heroku Postgres
+                                      +-- Neon PostgreSQL (production)
+                                      +-- Heroku Postgres (rollback copy)
 ```
 
 The frontend owns the HTTP-only JWT cookie. The Next.js proxy forwards only the
@@ -65,15 +71,32 @@ work before merging.
 
 ## 2. Provision the database once
 
-Only run the add-on creation command if the backend app does not already have a
-database:
+The current production database is Neon. The project was initialized and
+deployed with the Neon CLI:
 
 ```powershell
-heroku addons -a sanjaya-dev
-heroku addons:create heroku-postgresql:essential-0 -a sanjaya-dev
-heroku pg:wait -a sanjaya-dev
-heroku pg:info -a sanjaya-dev
+npm i -g neon@latest
+neon init -y --org-id org-snowy-boat-53759198 --project-id aged-unit-48463522 --branch production --services postgres
+neon deploy
 ```
+
+The CLI writes Neon connection variables to the ignored root `.env` file. Use
+`DATABASE_URL_UNPOOLED` for the backend runtime connection and store it in
+Heroku as `NEON_DATABASE_URL`; never commit it.
+
+Before the one-time migration, capture the original Heroku database:
+
+```powershell
+heroku pg:backups:capture -a sanjaya-dev
+heroku pg:backups -a sanjaya-dev
+heroku pg:backups:url b001 -a sanjaya-dev
+```
+
+The backup was restored into Neon with a PostgreSQL 18 client because the dump
+format was newer than the PostgreSQL 16 client. For a repeat migration, keep
+both connection strings private, use `postgres:18-alpine` with `pg_restore`,
+then verify the target with `psql` before cutover. The Heroku add-on remains a
+rollback copy until it is intentionally retired.
 
 The application schema is managed by Flyway. The backend image copies
 `database/migrations` into the image and runs Flyway at startup. Existing

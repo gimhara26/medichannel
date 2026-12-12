@@ -8,6 +8,7 @@ RUN mvn -B clean package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 appuser
+RUN mkdir -p /app/logs && chown -R appuser:appuser /app
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
 EXPOSE 8080

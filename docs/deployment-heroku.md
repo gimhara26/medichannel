@@ -10,8 +10,9 @@ MediChannel runs as two Heroku container apps:
 - a second app such as `sanjaya-dev-web` – Next.js frontend
 
 Heroku dynos expose one public port per process, so keeping the frontend and
-backend in separate apps avoids coupling two web servers to one dyno. Heroku
-Postgres is attached to the backend app.
+backend in separate apps avoids coupling two web servers to one dyno. Neon
+PostgreSQL is the active production database; the original Heroku Postgres
+add-on is retained as a rollback copy during migration.
 
 ## 1. Prepare Docker and Heroku
 
@@ -26,17 +27,19 @@ docker version
 
 The backend app already exists in this repository as `sanjaya-dev`.
 
-## 2. Provision the backend database
+## 2. Provision the Neon backend database
 
-Create the smallest Heroku Postgres plan available to your account:
+Link the repository to the Neon project and production branch:
 
 ```powershell
-heroku addons:create heroku-postgresql:essential-0 -a sanjaya-dev
-heroku pg:wait -a sanjaya-dev
+npm i -g neon@latest
+neon init -y --org-id org-snowy-boat-53759198 --project-id aged-unit-48463522 --branch production --services postgres
+neon deploy
 ```
 
-The application reads Heroku's `DATABASE_URL` and converts it to a JDBC URL
-with SSL enabled at startup.
+Set the Neon direct connection string from `DATABASE_URL_UNPOOLED` as
+`NEON_DATABASE_URL` on `sanjaya-dev`. The backend prefers this variable and
+falls back to Heroku's `DATABASE_URL` only for rollback compatibility.
 
 ## 3. Set backend configuration
 
@@ -59,21 +62,20 @@ heroku config:set `
 
 Replace the frontend URL and placeholders before running the command.
 
-## 4. Apply the schema once
+## 4. Apply or migrate the schema once
 
-Heroku Postgres is managed by Heroku, but the application schema still needs
-to be loaded. From the repository root, use the Heroku CLI's Postgres console
-or a local `psql` client against the database URL:
+For a new database, let the backend image apply the versioned Flyway migrations
+at startup. Do not run `database/schema.sql` against the active Neon database.
+For migration from the old Heroku database, capture a backup first:
 
 ```powershell
-heroku pg:psql -a sanjaya-dev -f database/schema.sql
+heroku pg:backups:capture -a sanjaya-dev
+heroku pg:backups -a sanjaya-dev
 ```
 
-The backend image packages the versioned migrations and runs them through Flyway
-on startup. Existing databases are baselined at version 2, then migrations
-`V3` onward are applied without dropping data. Do not load the fictional seed
-data into a production database unless this is explicitly intended for a
-demonstration environment.
+Restore the backup into Neon with a compatible `postgres:18-alpine` client,
+verify the tables and Flyway history, and only then set `NEON_DATABASE_URL`.
+Do not load fictional seed data into a production database.
 
 ## 5. Build and release the backend
 
